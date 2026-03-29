@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Crack Detection</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>🕵️ Crack Detection</h1>
+        <input type="file" id="imageUpload" accept="image/*">
+        <canvas id="canvas"></canvas>
+        <div id="results"></div>
+    </div>
+    
+    <script>
+        // JavaScript for drag-drop and webcam
+        document.getElementById('imageUpload').addEventListener('change', handleImage);
+        
+        // Drag and drop
+        document.body.addEventListener('dragover', e => e.preventDefault());
+        document.body.addEventListener('drop', e => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            handleImage({target: {files: [file]}});
+        });
+        
+        function handleImage(event) {
+            const file = event.target.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    canvas.getContext('2d').drawImage(img, 0, 0);
+                    
+                    // Send to Flask
+                    const formData = new FormData();
+                    canvas.toBlob(blob => {
+                        formData.append('image', blob);
+                        formData.append('confidence', 0.5);
+                        
+                        fetch('/detect', {
+                            method: 'POST',
+                            body: formData
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            // Display result
+                            const canvas = document.getElementById('canvas');
+                            const ctx = canvas.getContext('2d');
+                            const img = new Image();
+                            img.onload = () => ctx.drawImage(img, 0, 0);
+                            img.src = 'data:image/png;base64,' + data.image;
+                            
+                            document.getElementById('results').innerHTML = 
+                                `<p>Found ${data.count} cracks</p>`;
+                        });
+                    });
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    </script>
+</body>
+</html>
